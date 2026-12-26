@@ -47,15 +47,22 @@ def os_mount(image, work):
         if len(mounts) == 1:
             yield mounts[0]
             return
-    mount = work / 'os-mount'
-    mount.mkdir()
-    attached = plistlib.loads(subprocess.check_output(['hdiutil', 'attach', '-readonly', '-nobrowse',
-                                                       '-mountpoint', str(mount), '-plist', str(image)]))
-    device = attached['system-entities'][0]['dev-entry']
+    # External build volumes may reject user mounts. Keep only the mountpoint local.
+    local = os.environ.get('SHENG_MOUNT_ROOT')
+    mount = Path(tempfile.mkdtemp(prefix='sheng-os-', dir=local)) if local else work / 'os-mount'
+    if not local:
+        mount.mkdir()
     try:
-        yield mount
+        attached = plistlib.loads(subprocess.check_output(['hdiutil', 'attach', '-readonly', '-nobrowse',
+                                                           '-mountpoint', str(mount), '-plist', str(image)]))
+        device = attached['system-entities'][0]['dev-entry']
+        try:
+            yield mount
+        finally:
+            run('hdiutil', 'detach', device)
     finally:
-        run('hdiutil', 'detach', device)
+        if local and mount.exists() and not mount.is_mount():
+            mount.rmdir()
 
 
 def checkout(path, pin):
