@@ -21,9 +21,12 @@ The patch `native-4k-bootstrap-capacity` adds a non-Apple 4 KiB budget:
 
 ```c
 #elif !defined(APPLE_ARM64_ARCH_FAMILY) && !__ARM_16K_PG__
-/* Two roots plus up to seven L2 pages per 6 GiB mapping. */
-#define BOOTSTRAP_TABLE_SIZE (ARM_PGBYTES * 16)
+/* 48 pages: two roots plus one L2 table per 1 GiB region of each mapping;
+ * a 16 GiB window needs at most 36 pages when both bases straddle one. */
+#define BOOTSTRAP_TABLE_SIZE (ARM_PGBYTES * 48)
 ```
+
+The 48-page budget covers DarwinBoot's 16 GiB automatic window (36 pages worst case) and leaves headroom. The 6 GiB owned-memory window uses 16 pages. A window wider than 16 GiB needs the budget raised again.
 
 The same patch adds a capacity check before a new L2 table is allocated:
 

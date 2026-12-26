@@ -21,9 +21,12 @@ Apple ARM64 内核在多数 SoC 上使用 16 KiB 页。非 Apple ARM64 SoC 常�
 
 ```c
 #elif !defined(APPLE_ARM64_ARCH_FAMILY) && !__ARM_16K_PG__
-/* 两个根，加上每 6 GiB 映射最多七个 L2 页。 */
-#define BOOTSTRAP_TABLE_SIZE (ARM_PGBYTES * 16)
+/* 48 个页：两个根，加上每个映射每 1 GiB 区域一个 L2 页；
+ * 两个基址都各跨越一个区域时，16 GiB 窗口最多需要 36 个页。 */
+#define BOOTSTRAP_TABLE_SIZE (ARM_PGBYTES * 48)
 ```
+
+48 页预算覆盖 DarwinBoot 的 16 GiB 自动窗口（最坏 36 页）并留有余量；6 GiB owned_memory 窗口使用 16 页。窗口超过 16 GiB 时需要再次提高预算。
 
 同一补丁在分配新 L2 表前检查容量：
 
